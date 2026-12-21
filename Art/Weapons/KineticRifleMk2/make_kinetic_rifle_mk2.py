@@ -212,7 +212,7 @@ block('Grip heel',-95,-155,56,46,12,P,2)
 slab('Guard',[(-54,-80),(23,-80),(41,-58),(33,-49),(17,-72),(-54,-72)],16,F,1.4)
 slab('Trigger',[(-19,-36),(-6,-36),(-13,-56),(-6,-65),(-19,-59)],9,A,1)
 # Reflex sight at original optical centre
-block('Mount',0,81,80,42,11,P,2)
+block('Mount',2,81,76,42,11,P,2)
 block('Optic base',1,89,70,38,10,F,2)
 block('Emitter',-21,96,23,31,11,P,2)
 block('Lens',22,108,1.5,28,34,L,.3)
@@ -228,8 +228,33 @@ for s in [-1,1]:
         block('Latch tread',74+9*j,29,3,2,8,P,.3,46*s) if s==1 else None
     block('Rear bumper',-32,88,9,6,10,F,1,17*s)
     block('Hood trim',12.8,128,1,6,2,P,.2,12*s)
-for j in range(3):
-    block('Power meter',-39,82,5,3,2,G,.2,(j-1)*5)
+# Machined rear sight housing. The live Unreal text sits inside the opening.
+def surround(name, profile, material):
+    verts,faces=[],[]
+    for x,w,h,k in profile:
+        for y,z in [(-w+k,-h),(w-k,-h),(w,-h+k),(w,h-k),
+                    (w-k,h),(-w+k,h),(-w,h-k),(-w,-h+k)]:
+            verts.append(mm((x,y,82.5+z)))
+    for j in range(len(profile)):
+        a,b=j*8,((j+1)%len(profile))*8
+        for i in range(8):
+            t=(i+1)%8
+            faces.append((a+i,a+t,b+t,b+i))
+    data=bpy.data.meshes.new(name)
+    data.from_pydata(verts,[],faces)
+    data.update()
+    o=bpy.data.objects.new(name,data)
+    scene.collection.objects.link(o)
+    finish(o,material,.00010)
+surround('Counter housing',[(-40.4,18.8,5.9,1.6),(-39.4,20,6.9,2),
+    (-34.8,20,6.9,2),(-34.8,12,4.2,.65),(-39.5,12,4.2,.65),
+    (-40.4,12.9,5.1,1.05)],F)
+surround('Display gasket',[(-39.65,12.12,4.33,.7),(-37,12.12,4.33,.7),
+    (-37,11.5,3.92,.53),(-39.65,11.5,3.92,.53)],I)
+block('Screen bed',-37.2,82.5,2.4,25,9,I,.16)
+for side in (-1,1):
+    for x,r,length,mat,n in [(-40.42,1.68,.24,I,20),(-40.57,1.21,.18,F,16),(-40.68,.62,.12,I,6)]:
+        cyl('Display fastener',mm((x,side*15.85,82.5)),r*.001,length*.001,mat,'X',n,.00004)
 block('Hood',22,128,18,38,5,A,1)
 block('Indicator',-33,96,2,10,2,G,.3)
 
