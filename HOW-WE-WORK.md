@@ -17,7 +17,7 @@ You can also paste this file into any AI chat (Claude, GPT, etc.) so it understa
 - **PC:** i7, 32 GB DDR5, RTX 3070 Ti
 
 ### What's in the game so far
-- Pistol (semi-auto, key **1**) and assault rifle (full-auto, key **2**)
+- Pistol (semi-auto, key **1**, 20 body damage and 40 on a critical hit) and assault rifle (full-auto, key **2**)
 - Enemy health in Sunreach is 75 for Thornback, 150 for Vesper and 1,000 for Paul. BP_Enemy defaults to 100 HP and handles hit reactions and death.
 - Right mouse button aims down sights with a red dot; there's a spread reticle and no hip-fire crosshair
 - **Kinetic Rifle Mk II** is on slot **2**. The `RifleMesh` component in `BP_AssaultRifle` uses `/Game/Weapons/KineticRifleMk2/SM_Mk2Receiver`. The Mk II has a curved vented handguard and an open red-dot sight with straight sides and an arched top. The rifle and sight use dedicated material instances in `/Game/Weapons/KineticRifleMk2/Materials/` for the ivory shell, orange trim, burnt-orange grip and stock, and cyan lights. The original rifle retains its own materials. The matte black `ReflexSight` is a separate static mesh component attached to `RifleMesh` at (6, 0, 13.3) cm. Reimport SM_Mk2Receiver, SM_Mk2Magazine and SM_Mk2Reflex from the Blender generator. SM_KineticRifleMk2 is the older combined mesh. The sight uses `MI_Mk2_OpticBlack` and shares the glass and lights. Hide the separate sight if reverting to a mesh with an integrated optic.
