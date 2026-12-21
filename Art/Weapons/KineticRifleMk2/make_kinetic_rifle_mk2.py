@@ -240,6 +240,7 @@ for x in range(498,540,8): shaft(x,14,3,F)
 for x in [573,586,599]:
     block('Brake inset',x,18,7,48,18,I,.8,a=-12)
 # Curved magazine and its witness strip
+mag_start=len(parts)
 slab('Magazine',[(42,-42),(109,-42),(115,-104),(139,-186),(68,-201),(48,-117)],39,P,3)
 slab('Socket',[(26,-31),(128,-31),(119,-66),(34,-66)],53,F,3)
 slab('Floor plate',[(62,-187),(141,-173),(147,-191),(66,-207)],47,A,2)
@@ -251,6 +252,7 @@ for i in range(7):
     for s in [-1,1]:
         cyl('Round',mm((x-3,s*20,z)),.0037,.013,B,'X',12)
         cone('Tip',mm((x+6,s*20,z)),.0034,.0008,.005,C,'X',12)
+magazine=[o for o in parts[mag_start:] if not o.name.startswith('Socket')]
 label('02',78,28.65,-24,18,S)
 # Handle and guard
 slab('Grip',[(-83,-30),(-28,-30),(-44,-65),(-73,-144),(-69,-157),(-122,-157),(-118,-140)],42,P,9)
@@ -384,6 +386,8 @@ def export_mesh(asset_name,objects,slots,origin):
     bpy.data.objects.remove(obj,do_unlink=True)
     bpy.data.meshes.remove(mesh)
 export_mesh('SM_KineticRifleMk2',[o for o in parts if o not in sight],slots,Vector((0,0,0)))
+export_mesh('SM_Mk2Receiver',[o for o in parts if o not in sight and o not in magazine],slots,Vector((0,0,0)))
+export_mesh('SM_Mk2Magazine',magazine,slots,Vector((0,0,0)))
 export_mesh('SM_Mk2Reflex',sight,[M[k] for k in (K,F,I,G,L)],Vector((.06,0,.133)))
 optic_collection=bpy.data.collections.new('Rail attachment - open reflex')
 scene.collection.children.link(optic_collection)
