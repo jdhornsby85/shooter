@@ -20,7 +20,7 @@ You can also paste this file into any AI chat (Claude, GPT, etc.) so it understa
 - Pistol (semi-auto, key **1**) and assault rifle (full-auto, key **2**)
 - One enemy with 100 HP, a hit reaction, and death
 - Right mouse button aims down sights with a red dot; there's a spread reticle and no hip-fire crosshair
-- **Kinetic Rifle Mk II** is on slot **2**. The `RifleMesh` component in `BP_AssaultRifle` uses `/Game/Weapons/KineticRifleMk2/SM_KineticRifleMk2`. The Mk II has nine dedicated material instances in `/Game/Weapons/KineticRifleMk2/Materials/` for the ivory shell, orange trim, burnt-orange grip and stock, and cyan lights. The original rifle retains its own materials. To revert the look, select `SM_KineticRifle` on that component, compile and save.
+- **Kinetic Rifle Mk II** is on slot **2**. The `RifleMesh` component in `BP_AssaultRifle` uses `/Game/Weapons/KineticRifleMk2/SM_KineticRifleMk2`. The Mk II has a curved vented handguard and an open red-dot sight with straight sides and an arched top. It uses nine dedicated material instances in `/Game/Weapons/KineticRifleMk2/Materials/` for the ivory shell, orange trim, burnt-orange grip and stock, and cyan lights. The original rifle retains its own materials. To revert the look, select `SM_KineticRifle` on that component, compile and save.
 - The Mk II rear LED in `BP_AssaultRifle` starts at `30/30`. Each `OnShotFired` decrements `DisplayRounds`. At zero, `ResetRoundsLED` restores 30 after 0.06 seconds. This is a visual counter only. Firing stays unlimited. The `CounterPanel` and `RoundsLED` components sit in the beveled recess modeled into the rear sight on `RifleMesh` and use `M_RoundsLED` for the digits.
 - **Kinetic Pistol** is made in Blender but not imported into Unreal yet
 

@@ -66,7 +66,7 @@ def finish(obj, mat, bevel=0.0, smooth=False):
     if bevel > 0:
         mod = obj.modifiers.new("Bevel", "BEVEL")
         mod.width = bevel
-        mod.segments = 2
+        mod.segments = 5 if bevel >= .005 else 2
         mod.limit_method = "ANGLE"
     if smooth:
         for poly in obj.data.polygons:
@@ -136,24 +136,60 @@ def label(body,x,y,z,size,m):
         bpy.ops.object.convert(target='MESH')
         finish(bpy.context.object,m)
 
+def turn(name,profile,z,mat,stretch=1,arc=(0,360),n=48,sweep=0):
+    # Sweep a closed cross-section around the rifle axis, with optional cutaway.
+    full=arc[1]-arc[0]==360
+    count=n if full else n+1
+    vs,fs=[],[]
+    for x,r in profile:
+        for i in range(count):
+            t=math.radians(arc[0]+(arc[1]-arc[0])*i/n)
+            vs.append(mm((x+sweep*math.sin(t),r*math.cos(t),z+r*stretch*math.sin(t))))
+    for j in range(len(profile)):
+        a=j*count
+        b=((j+1)%len(profile))*count
+        for i in range(n):
+            k=(i+1)%count
+            fs.append((a+i,a+k,b+k,b+i))
+    if not full:
+        fs.append(tuple(range(0,len(vs),count)))
+        fs.append(tuple(reversed(range(count-1,len(vs),count))))
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(vs,[],fs)
+    mesh.update()
+    o=bpy.data.objects.new(name,mesh)
+    scene.collection.objects.link(o)
+    return finish(o,mat)
+
+def band(name,x1,x2,r,inner,z,mat,edge=.45,**kw):
+    return turn(name,[(x1,r-edge),(x1+edge,r),(x2-edge,r),(x2,r-edge),
+                      (x2,inner),(x1,inner)],z,mat,**kw)
+
 # Open truss, shoulder pad and floating cheek armour
 slab('Stock bridge',[(-395,31),(-141,31),(-141,-8),(-207,-8),(-230,5),(-349,5),(-367,-62),(-394,-62)],44,P,4)
 slab('Heel strut',[(-379,-65),(-344,-65),(-180,-8),(-180,8),(-350,-45),(-373,-45)],32,F,3)
-slab('Comb',[(-381,28),(-358,53),(-235,53),(-210,33),(-228,14),(-370,14)],54,S,4)
-slab('Butt',[(-404,40),(-382,40),(-376,-68),(-400,-68)],55,P,4)
+slab('Comb',[(-381,28),(-365,49),(-349,55),(-249,55),(-232,51),(-210,33),(-228,14),(-370,14)],54,S,10)
+slab('Butt',[(-404,40),(-382,40),(-376,-68),(-400,-68)],55,P,8)
 slab('Heel cap',[(-405,-42),(-373,-42),(-368,-68),(-401,-68)],57,A,2)
 pair('Cheek insert',[(-367,18),(-351,36),(-267,36),(-245,18)],27,3,F)
 pair('Signal',[(-345,25),(-338,30),(-286,30),(-293,25)],29,1,G,.2)
-for x in range(-214,-165,9):block('Bellows',x,12,5,49,43,F,1)
+band('Stock collar',-229,-165,24.5,18,13,F,1.3)
+for x in range(-214,-174,9):band('Bellows',x,x+5,26,24,13,I,.8,n=32)
+band('Stock lock',-224,-217,26.5,23,13,A,1)
 for z in range(-32,34,8): block('Rubber tread',-403,z,6,47,4,I,.6,a=3)
 bolt(-233,32,27)
 bolt(-383,-51,29)
 # Receiver and rail
-slab('Chassis',[(-174,39),(211,39),(211,-22),(139,-22),(120,-52),(29,-52),(15,-39),(-97,-39),(-124,-16),(-174,-8)],57,F,3)
+slab('Chassis',[(-174,39),(171,39),(171,-14),(139,-22),(120,-52),(29,-52),(15,-39),(-97,-39),(-124,-16),(-174,-8)],57,F,6)
 slab('Upper',[(-178,46),(-158,63),(187,63),(216,39),(188,10),(-154,10),(-178,28)],61,P,3)
-slab('Rear shield',[(-181,44),(-163,61),(-21,61),(-45,7),(-156,7),(-181,24)],68,S,3)
+slab('Rear shield',[(-181,44),(-163,61),(-21,61),(-45,7),(-156,7),(-181,24)],68,S,8)
 slab('Band',[(-40,7),(-16,61),(4,61),(-20,7)],68,A,1.5)
-slab('Breech shield',[(-14,7),(10,61),(170,61),(188,46),(165,7)],66,S,2)
+slab('Breech shield',[(-14,7),(10,61),(170,61),(188,46),(165,7)],66,S,7)
+pair('Service recess',[(22,-3),(29,2),(110,2),(104,-10),(22,-10)],28.6,2,I)
+for i in range(6):
+    block('Recess ribs',36+11*i,-4,4,60,8,F,.6,a=-24)
+bolt(145,-6,29,5)
+bolt(-117,-12,30,3)
 pair('Lower relief',[(-139,-4),(-113,-26),(-56,-26),(-44,-5)],29,3,P)
 label('K R  /  0 2',-106,34.15,39,19,P)
 label('KINETIC    SERIES',-106,34.15,21,6,F)
@@ -168,26 +204,38 @@ block('Rail base',24,65,348,29,8,F)
 for x in range(-140,190,14): block('Rail',x,72,9,35,8,F,.7)
 for s in [-1,1]:
     for i in range(3): block('Status',-32+i*10,-11,6,2,10,G,.5,29*s,-23)
-# Vented nose. Individual ribs bridge the gap between two shell pieces.
-slab('Heat sink',[(165,42),(446,42),(456,26),(456,-11),(422,-34),(185,-34),(161,-19)],53,I,4)
-slab('Dorsal fairing',[(167,62),(391,62),(448,43),(448,33),(193,33)],71,S,3)
-slab('Lower fairing',[(188,5),(446,5),(446,-14),(410,-33),(187,-33),(172,-18)],71,S,3)
-slab('Nose cap',[(400,59),(448,43),(462,26),(462,-8),(426,-28),(413,-28),(430,7),(430,33)],74,A,2)
-for x in range(194,424,33):
-    slab('Slanted rib',[(x,2),(x+15,2),(x+30,36),(x+15,36)],70,S,1.5)
-    pair('Cooling fin',[(x+21,10),(x+27,10),(x+35,28),(x+29,28)],27,2,F)
-pair('Racing stripe',[(211,43),(223,54),(374,54),(384,43)],35.5,1.5,A,.3)
-pair('Undercut',[(198,-4),(403,-4),(392,-24),(213,-24)],35.5,2,P)
-for x in range(227,386,14): block('Grip tread',x,-14,6,76,15,F,.7,a=-22)
+# Curved vented shell around a dark inner liner.
+def wrap(name,x1,x2,r,inner,mat,arc=(0,360),steps=48,sweep=0,edge=1):
+    return band(name,x1,x2,r,inner,15,mat,edge,stretch=1.26,arc=arc,n=steps,sweep=sweep)
+wrap('Heat sink',157,453,31,12,I)
+wrap('Rear sleeve',161,199,39,28,S,edge=4)
+wrap('Joint',179,185,39.7,38,F)
+wrap('Dorsal fairing',181,438,38,32,S,(17,163),26,13)
+wrap('Lower fairing',190,439,38,32,S,(197,343),26,13)
+for i in range(8):
+    x=196+i*31
+    for mid in (0,180):
+        wrap('Swept rib',x,x+13,38,30,S,(mid-17,mid+17),6,13)
+        wrap('Cooling fin',x+19,x+22,33,30,F,(mid-16,mid+16),5,13,.55)
+for lo,hi in [(29,41),(139,151)]:
+    wrap('Racing stripe',193,388,38.6,37,A,(lo,hi),4,14,.25)
+    for x in (393,402):wrap('Stripe end',x,x+5,38.6,37,A,(lo,hi),4,14,.25)
+for mid in (223,317):
+    wrap('Palm insert',210,401,39,37,P,(mid-19,mid+19),9,-10)
+    for x in range(220,396,14):
+        wrap('Grip tread',x,x+6,40.5,38,F,(mid-15,mid+15),6,-10,.8)
+wrap('Front sleeve',422,444,38.8,30,S,edge=2)
+turn('Radiused nose',[(433,39),(438,39.4),(449,38),(458,32),(463,25),(463,14),(433,14)],15,A,1.26)
+wrap('Nose seam',430,433,39.2,38,F,edge=.35)
+for x in (191,446):bolt(x,15,39)
 block('Lower rail',310,-37,192,48,12,P,2)
 for x in range(227,398,14):block('Hand stop',x,-42,8,51,6,F)
 block('Top insert',311,63,164,24,4,P)
 block('Light guide',311,65,145,6,2,G,.3)
-for x,z in [(204,47),(392,46),(201,-15),(443,19)]:bolt(x,z,37)
 # Barrel and faceted muzzle
 shaft(510,13,130,F)
 for x,r,d,m in [(463,26,14,F),(473,21,7,A),(486,18,20,P),(548,16,17,P),(560,20,8,A),(588,24,49,F),(615,21,6,P),(618,13,2,F),(619.5,9,2,I)]:
-    shaft(x,r,d,m,18,12)
+    shaft(x,r,d,m,18,36)
 for x in range(498,540,8): shaft(x,14,3,F)
 for x in [573,586,599]:
     block('Brake inset',x,18,7,48,18,I,.8,a=-12)
@@ -205,7 +253,7 @@ for i in range(7):
         cone('Tip',mm((x+6,s*20,z)),.0034,.0008,.005,C,'X',12)
 label('02',78,28.65,-24,18,S)
 # Handle and guard
-slab('Grip',[(-83,-30),(-28,-30),(-44,-65),(-73,-144),(-69,-157),(-122,-157),(-118,-140)],42,P,4)
+slab('Grip',[(-83,-30),(-28,-30),(-44,-65),(-73,-144),(-69,-157),(-122,-157),(-118,-140)],42,P,9)
 pair('Grip panel',[(-80,-50),(-49,-50),(-80,-140),(-109,-140)],21,3,F)
 for i in range(9):block('Grip rib',-68-i*3,-59-i*9,26,46,4,P,.6,a=-9)
 block('Grip heel',-95,-155,56,46,12,P,2)
@@ -215,19 +263,31 @@ slab('Trigger',[(-19,-36),(-6,-36),(-13,-56),(-6,-65),(-19,-59)],9,A,1)
 block('Mount',2,81,76,42,11,P,2)
 block('Optic base',1,89,70,38,10,F,2)
 block('Emitter',-21,96,23,31,11,P,2)
-block('Lens',22,108,1.5,28,34,L,.3)
+# Single open reflex window with a shallow arched hood and vertical sides.
+band('Arched hood',14,30,19,14,113,A,.65,arc=(0,180),n=36)
+outline=[(14.18,91)]+[(14.18*math.cos(math.pi*i/36),113+14.18*math.sin(math.pi*i/36)) for i in range(37)]+[(-14.18,91)]
+count=len(outline)
+vs=[mm((x,y,z)) for x in (21.25,22.75) for y,z in outline]
+fs=[tuple(reversed(range(count))),tuple(range(count,2*count))]
+fs.extend((i,(i+1)%count,count+(i+1)%count,count+i) for i in range(count))
+glass_mesh=bpy.data.meshes.new('Reflex glass')
+glass_mesh.from_pydata(vs,[],fs)
+glass_mesh.update()
+glass=bpy.data.objects.new('Reflex glass',glass_mesh)
+scene.collection.objects.link(glass)
+finish(glass,L)
+block('Indicator',-33,96,2,10,2,G,.3)
 for s in [-1,1]:
-    block('Post',22,108,17,5,40,F,1,16.5*s)
+    block('Post',22,101,16,5,24.8,F,.55,16.5*s)
     block('Pad',22,99,20,6,16,A,1,19*s)
     cyl('Dial',mm((-16,22*s,89)),.009,.009,F,'Y',16,.001)
-    block('Locator',12,112,2,3,6,G,.3,16*s)
+    block('Locator',13.6,109,1.2,3,5.5,G,.3,16.5*s)
     for j in range(12):
         angle=math.radians(j*30)
         block('Dial tread',-16+9*math.sin(angle),89+9*math.cos(angle),2,8,1.6,P,.3,22*s,j*30)
     for j in range(3):
         block('Latch tread',74+9*j,29,3,2,8,P,.3,46*s) if s==1 else None
     block('Rear bumper',-32,88,9,6,10,F,1,17*s)
-    block('Hood trim',12.8,128,1,6,2,P,.2,12*s)
 # Machined rear sight housing. The live Unreal text sits inside the opening.
 def surround(name, profile, material):
     verts,faces=[],[]
@@ -255,8 +315,6 @@ block('Screen bed',-37.2,82.5,2.4,25,9,I,.16)
 for side in (-1,1):
     for x,r,length,mat,n in [(-40.42,1.68,.24,I,20),(-40.57,1.21,.18,F,16),(-40.68,.62,.12,I,6)]:
         cyl('Display fastener',mm((x,side*15.85,82.5)),r*.001,length*.001,mat,'X',n,.00004)
-block('Hood',22,128,18,38,5,A,1)
-block('Indicator',-33,96,2,10,2,G,.3)
 
 # Retain editable parts in the source. Bake a temporary copy for Unreal.
 # The original export baked a 12 mm offset from its active object during join.
