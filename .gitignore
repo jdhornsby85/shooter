@@ -1,0 +1,32 @@
+# Unreal Engine: folders the engine rebuilds automatically
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+
+# Plugin build output
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+
+# Visual Studio / Rider / VS Code files
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# Compiled files
+*.pdb
+*.dll
+*.exe
+*.lib
+
+# OS clutter
+Thumbs.db
+Desktop.ini
+.DS_Store
