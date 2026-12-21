@@ -175,8 +175,10 @@ for i in range(31):
         block('Grip texture',(a+b)/2,z,b-a,.55,.94,P,.19,side*18.54)
 for i in range(4):
     block('Finger swell',11-i*6.7,-93-i*19,14,35,23,P,5,0,18)
+mag_start=len(parts)
 block('Magazine lip',-41,-169,65,37,5,I,1)
 block('Floorplate',-42,-175,64,38,8,F,2)
+mag_base=parts[mag_start:]
 slab('Guard',[(9,-76),(46,-88),(84,-88),(95,-69),(116,-69),(126,-75),(100,-75),(89,-94),(44,-94),(8,-83)],15,F,1.35)
 slab('Trigger',[(39,-49),(54,-49),(52,-59),(55,-72),(62,-83),(54,-82),(43,-66)],10,T,1.2)
 pair('Safety',[(45,-59),(50,-62),(55,-78),(51,-76)],5.1,1.2,I,.35)
@@ -239,6 +241,19 @@ def export_mesh(asset_name,objects,slots,origin):
     bpy.data.objects.remove(obj,do_unlink=True)
     bpy.data.meshes.remove(mesh)
 export_mesh('SM_SlatePistol',parts,slots,Vector((0,0,0)))
+export_mesh('SM_SlateFrame',[o for o in parts if o not in mag_base],slots,Vector((0,0,0)))
+# The upper section of the removable magazine fits inside the sloped grip.
+extra=len(parts)
+slab('Magazine shell',[(-65,-169),(-17,-169),(14,-77),(-23,-77)],24,F,2)
+pair('Follower channel',[(-58,-164),(-50,-164),(-18,-86),(-24,-86)],12,.65,E,.2)
+for i in range(8):
+    for sign in [-1,1]:
+        cyl('Witness port',at(-13-i*3.65,sign*12.15,-87-i*10.1),.0023,.0006,I,'Y',16,.00015)
+        cyl('Brass',at(-13-i*3.65,sign*12.48,-87-i*10.1),.0016,.0003,T,'Y',16,.0001)
+block('Feed lips',-5,-77,34,25,7,I,1.5)
+bpy.context.view_layer.update()
+deps=bpy.context.evaluated_depsgraph_get()
+export_mesh('SM_SlateMagazine',mag_base+parts[extra:],slots,Vector((0,0,0)))
 scene.world=bpy.data.worlds.new('Studio')
 scene.world.use_nodes=True
 scene.world.node_tree.nodes.get('Background').inputs[0].default_value=(.19,.22,.26,1)
