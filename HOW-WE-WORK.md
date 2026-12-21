@@ -1,0 +1,126 @@
+# How We Work on Shooter
+
+A plain-language guide to how this game gets built: the tools, where files live, and the steps for each kind of task.
+You can also paste this file into any AI chat (Claude, GPT, etc.) so it understands the project right away.
+
+> **Keep this file up to date.** Whenever something about how we work changes (a new tool, a new folder, a new rule, a new feature in the game), add it here. Then any AI you hand this file to stays current.
+> AIs: if you change how the project works, update this file in the same commit.
+
+---
+
+## The project
+
+- **Game:** a first-person shooter that loosely resembles the play patterns of Destiny, with our own world and art.
+- **Engine:** Unreal Engine 5.9, **Blueprints** (no C++ yet).
+- **Project folder:** `C:\Workspaces\shooter\` (`shooter.uproject`, made from the First Person template)
+- **Backup:** GitHub at https://github.com/jdhornsby85/shooter (private), using Git + Git LFS
+- **PC:** i7, 32 GB DDR5, RTX 3070 Ti
+
+### What's in the game so far
+- Pistol (semi-auto, key **1**) and assault rifle (full-auto, key **2**)
+- One enemy with 100 HP, a hit reaction, and death
+- Right mouse button aims down sights with a red dot; there's a spread reticle and no hip-fire crosshair
+- **Kinetic Rifle Mk II** is on slot **2**. The `RifleMesh` component in `BP_AssaultRifle` uses `/Game/Weapons/KineticRifleMk2/SM_KineticRifleMk2`. Keep `/Game/Weapons/KineticRifle/` because the Mk II uses its nine materials. To revert the look, select `SM_KineticRifle` on that component, compile and save.
+- **Kinetic Pistol** is made in Blender but not imported into Unreal yet
+
+---
+
+## The tools and how they connect
+
+| Tool | What it does | How the AI talks to it |
+|---|---|---|
+| **Unreal Engine 5.9** | The game itself | Unreal MCP plugin at `http://127.0.0.1:8000/mcp` (the `.mcp.json` in the project folder) |
+| **Claude Code in a terminal** | The AI that can actually change Unreal | Runs inside the project folder, so it sees the Unreal MCP |
+| **Claude app (chat)** | Planning, questions, writing prompt files, Blender scripts | Cannot touch Unreal directly; it hands work to the terminal Claude |
+| **Blender 5.3** | Making 3D models (guns, props) | Blender MCP add-on on port `9876`, or Python scripts run in the background |
+| **Git / GitHub** | Saves and backs up every step | `git` commands; big files go through Git LFS |
+
+**Unreal must be open** with the project loaded before asking the AI to change anything in it.
+
+---
+
+## Where files go
+
+| What | Where |
+|---|---|
+| Blender source files, scripts, FBX exports, previews | `Art\Weapons\<Name>\` (for example `Art\Weapons\KineticRifle\`) |
+| Imported Unreal assets | `Content\Weapons\<Name>\` (seen in Unreal as `/Game/Weapons/<Name>/`) |
+| Prompt files for the Unreal AI | `Scripts\prompts\<name>.md` |
+| Launcher script | `Scripts\ask-claude.ps1` |
+
+**Golden rule:** never move or rename `.uasset` files in File Explorer. Move them only in Unreal's **Content Browser**, then right-click the folder and choose **Fix Up Redirectors**.
+
+---
+
+## How to ask the AI to change the game
+
+1. **Open Unreal** with the shooter project.
+2. **Write the request** as a file in `Scripts\prompts\`, for example `Scripts\prompts\reload.md`. The chat Claude can write it for you.
+3. **Run it** in PowerShell:
+   ```powershell
+   & C:\Workspaces\shooter\Scripts\ask-claude.ps1 reload
+   ```
+   (Use the file's name without `.md`. Run it with no name to see the list.)
+4. **Approve its steps** in the terminal:
+   - **1 (Yes):** use this for anything that changes files or Unreal. Read what it's about to do first.
+   - **2 (don't ask again):** fine for read-only commands like `git status` or `ls`.
+   - **Avoid "switch to auto mode"** for project changes.
+5. **Press Play** in Unreal to test it.
+6. If something looks wrong, **take a screenshot** and show it to the AI.
+
+Every prompt file should say:
+- commit to Git **before** and **after** the change
+- **do not push** to GitHub unless I ask
+- explain each step, and report failures instead of guessing
+
+---
+
+## How a new weapon or model gets made
+
+1. **Describe it**, for example "a futuristic rifle that fires real bullets, not lasers."
+2. The AI writes a **Blender Python script** (`make_<name>.py`) that builds the model and saves:
+   - `<Name>.blend` (editable in Blender)
+   - `SM_<Name>.fbx` (the file Unreal imports)
+   - `preview.png` (a picture to check it)
+3. **Check the preview.** Ask for changes until it looks right.
+4. **Model rules** so it drops straight into Unreal:
+   - real-world size, in meters
+   - barrel points along **+X**, up is **+Z**
+   - origin (pivot) at the **top of the grip**, where the hand holds it
+   - material slots: `M_Shell, M_Frame, M_Polymer, M_Accent, M_Inset, M_Brass, M_Copper, M_Glow, M_Glass`
+5. **Import it into Unreal** using a prompt file (see the section above): replace the placeholder mesh, place it in the hands, line up the sights, move the muzzle point, and add brass ejection.
+
+To look at a model yourself, open the `.blend` file in Blender. Press **Numpad .** to zoom to it, and switch the viewport to **Material Preview**.
+
+---
+
+## Saving and backing up (Git)
+
+- **Commit** = a save point on this PC. Do one before and after every change.
+- **Push** = upload to GitHub. Do it when things work:
+  ```powershell
+  cd C:\Workspaces\shooter
+  git push
+  ```
+- **Check what changed:**
+  ```powershell
+  git status
+  ```
+- **Only one AI edits the project at a time** (Claude **or** GPT, not both). Commit before switching.
+
+---
+
+## Saving AI usage
+
+- Start a **new chat** for a new topic. Long chats cost more per message.
+- Use a smaller model (Sonnet or Haiku) for simple questions.
+- The terminal Claude uses the same Claude Pro limit as the chat.
+- Put several requests in one message.
+
+---
+
+## Safety habits
+
+- Unreal MCP and Blender MCP stay on **localhost only**. Leave "Additional Allowed Origins" empty.
+- Never let the AI push to GitHub, accept terms, or enter passwords for you.
+- Download apps only from the official site (for example, ChatGPT from **chatgpt.com/download**, not ad links).

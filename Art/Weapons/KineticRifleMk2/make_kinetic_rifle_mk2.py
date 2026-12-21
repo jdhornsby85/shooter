@@ -254,6 +254,29 @@ mesh.from_pydata(verts,[],faces)
 for mat in slots:mesh.materials.append(mat)
 mesh.polygons.foreach_set('material_index',indices)
 mesh.update()
+# Face-local UVs give the solid-colour materials a valid tangent frame.
+# Islands overlap by design. Use a separate unwrap for baked texture maps.
+import bmesh
+bm=bmesh.new()
+bm.from_mesh(mesh)
+bmesh.ops.triangulate(bm,faces=list(bm.faces))
+bm.normal_update()
+uv=bm.loops.layers.uv.new('UVMap')
+for face in list(bm.faces):
+    if face.calc_area()<1e-13:
+        bm.faces.remove(face)
+        continue
+    edge=max(face.edges,key=lambda edge:edge.calc_length())
+    origin=edge.verts[0].co
+    axis=(edge.verts[1].co-origin).normalized()
+    cross=face.normal.cross(axis).normalized()
+    coords=[((loop.vert.co-origin).dot(axis),(loop.vert.co-origin).dot(cross)) for loop in face.loops]
+    height=max(abs(v) for _,v in coords)
+    for loop,(u,v) in zip(face.loops,coords):
+        loop[uv].uv=(.1+.8*u/edge.calc_length(),.5+.4*v/max(height,1e-12))
+bm.to_mesh(mesh)
+bm.free()
+mesh.update()
 print('Triangles',len(mesh.loop_triangles))
 obj=bpy.data.objects.new(mesh.name,mesh)
 scene.collection.objects.link(obj)
