@@ -4,7 +4,7 @@ Builds a futuristic *kinetic* (bullet-firing) assault rifle in Blender.
 Run headless:
   blender --background --factory-startup --python make_kinetic_rifle_mk2.py
 
-Outputs (next to this script):
+Outputs include SM_Mk2Reflex.fbx (rail pivot at 6, 0, 13.3 cm on RifleMesh).
   KineticRifleMk2.blend      editable Blender file
   SM_KineticRifleMk2.fbx     static mesh for Unreal (origin at the grip)
   preview.png             3/4 view render
@@ -259,12 +259,24 @@ for i in range(9):block('Grip rib',-68-i*3,-59-i*9,26,46,4,P,.6,a=-9)
 block('Grip heel',-95,-155,56,46,12,P,2)
 slab('Guard',[(-54,-80),(23,-80),(41,-58),(33,-49),(17,-72),(-54,-72)],16,F,1.4)
 slab('Trigger',[(-19,-36),(-6,-36),(-13,-56),(-6,-65),(-19,-59)],9,A,1)
-# Reflex sight at original optical centre
-block('Mount',2,81,76,42,11,P,2)
-block('Optic base',1,89,70,38,10,F,2)
-block('Emitter',-21,96,23,31,11,P,2)
+# The counter remains on the rail. The separate sight pivots at the rail top.
+block('Display bracket',-32,81,13,35,11,F,1)
+for j in range(3):
+    block('Latch tread',74+9*j,29,3,2,8,P,.3,46)
+first_sight_part=len(parts)
+K='optic'
+M[K]=make_mat('M_OpticBlack',(.009,.012,.016),.35,.42)
+block('Rail shoe',5,81.1,62,38,8.2,K,1.4)
+block('Optic base',1,89,70,38,10,K,2)
+block('Emitter',-21,96,23,31,11,K,2)
+for side in [-1,1]:
+    for x in (-14,24):
+        block('Clamp jaw',x,77.5,19,5.2,10,K,1.1,side*19.9)
+        cyl('Clamp screw',mm((x,side*22.65,77.5)),.0034,.0015,F,'Y',16,.00022)
+        cyl('Socket',mm((x,side*23.45,77.5)),.0018,.00045,I,'Y',6)
+    block('Foot seam',5,84.5,55,1,1,F,.14,19.1*side)
 # Single open reflex window with a shallow arched hood and vertical sides.
-band('Arched hood',14,30,19,14,113,A,.65,arc=(0,180),n=36)
+band('Arched hood',14,30,19,14,113,K,.65,arc=(0,180),n=36)
 outline=[(14.18,91)]+[(14.18*math.cos(math.pi*i/36),113+14.18*math.sin(math.pi*i/36)) for i in range(37)]+[(-14.18,91)]
 count=len(outline)
 vs=[mm((x,y,z)) for x in (21.25,22.75) for y,z in outline]
@@ -278,16 +290,17 @@ scene.collection.objects.link(glass)
 finish(glass,L)
 block('Indicator',-33,96,2,10,2,G,.3)
 for s in [-1,1]:
-    block('Post',22,101,16,5,24.8,F,.55,16.5*s)
-    block('Pad',22,99,20,6,16,A,1,19*s)
-    cyl('Dial',mm((-16,22*s,89)),.009,.009,F,'Y',16,.001)
+    block('Post',22,101,16,5,24.8,K,.55,16.5*s)
+    block('Pad',22,99,20,6,16,K,1,19*s)
+    cyl('Dial',mm((-16,22*s,89)),.009,.009,K,'Y',16,.001)
+    cyl('Dial hub',mm((-16,26.55*s,89)),.005,.0006,F,'Y',24,.00015)
+    block('Dial slot',-16,89,1,1,6,K,.1,26.9*s,30)
     block('Locator',13.6,109,1.2,3,5.5,G,.3,16.5*s)
     for j in range(12):
         angle=math.radians(j*30)
-        block('Dial tread',-16+9*math.sin(angle),89+9*math.cos(angle),2,8,1.6,P,.3,22*s,j*30)
-    for j in range(3):
-        block('Latch tread',74+9*j,29,3,2,8,P,.3,46*s) if s==1 else None
-    block('Rear bumper',-32,88,9,6,10,F,1,17*s)
+        block('Dial tread',-16+9*math.sin(angle),89+9*math.cos(angle),2,8,1.6,K,.3,22*s,j*30)
+    block('Rear bumper',-32,88,9,6,10,K,1,17*s)
+sight=parts[first_sight_part:]
 # Machined rear sight housing. The live Unreal text sits inside the opening.
 def surround(name, profile, material):
     verts,faces=[],[]
@@ -323,57 +336,65 @@ slots=[M[k] for k in (F,S,A,G,I,B,P,C,L)]
 for obj in parts: obj.location-=pivot
 bpy.context.view_layer.update()
 deps=bpy.context.evaluated_depsgraph_get()
-verts=[];faces=[];indices=[]
-for obj in parts:
-    ev=obj.evaluated_get(deps)
-    mesh=ev.to_mesh()
-    offset=len(verts)
-    verts.extend(obj.matrix_world @ v.co for v in mesh.vertices)
-    faces.extend(tuple(offset+k for k in p.vertices) for p in mesh.polygons)
-    indices.extend([slots.index(obj.data.materials[0])]*len(mesh.polygons))
-    ev.to_mesh_clear()
-mesh=bpy.data.meshes.new('SM_KineticRifleMk2')
-mesh.from_pydata(verts,[],faces)
-for mat in slots:mesh.materials.append(mat)
-mesh.polygons.foreach_set('material_index',indices)
-mesh.update()
-# Face-local UVs give the solid-colour materials a valid tangent frame.
-# Islands overlap by design. Use a separate unwrap for baked texture maps.
-import bmesh
-bm=bmesh.new()
-bm.from_mesh(mesh)
-bmesh.ops.triangulate(bm,faces=list(bm.faces))
-bm.normal_update()
-uv=bm.loops.layers.uv.new('UVMap')
-for face in list(bm.faces):
-    if face.calc_area()<1e-13:
-        bm.faces.remove(face)
-        continue
-    edge=max(face.edges,key=lambda edge:edge.calc_length())
-    origin=edge.verts[0].co
-    axis=(edge.verts[1].co-origin).normalized()
-    cross=face.normal.cross(axis).normalized()
-    coords=[((loop.vert.co-origin).dot(axis),(loop.vert.co-origin).dot(cross)) for loop in face.loops]
-    height=max(abs(v) for _,v in coords)
-    for loop,(u,v) in zip(face.loops,coords):
-        loop[uv].uv=(.1+.8*u/edge.calc_length(),.5+.4*v/max(height,1e-12))
-bm.to_mesh(mesh)
-bm.free()
-mesh.update()
-print('Triangles',len(mesh.loop_triangles))
-obj=bpy.data.objects.new(mesh.name,mesh)
-scene.collection.objects.link(obj)
-bpy.ops.object.select_all(action='DESELECT')
-obj.select_set(True)
-bpy.context.view_layer.objects.active=obj
-bpy.ops.export_scene.fbx(filepath=os.path.join(OUT_DIR,obj.name+'.fbx'),use_selection=True,object_types={'MESH'},apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='FACE',bake_anim=False)
-bpy.data.objects.remove(obj,do_unlink=True)
-bpy.data.meshes.remove(mesh)
+def export_mesh(asset_name,objects,slots,origin):
+    verts=[];faces=[];indices=[]
+    for obj in objects:
+        ev=obj.evaluated_get(deps)
+        mesh=ev.to_mesh()
+        offset=len(verts)
+        verts.extend((obj.matrix_world @ v.co)-origin for v in mesh.vertices)
+        faces.extend(tuple(offset+k for k in p.vertices) for p in mesh.polygons)
+        indices.extend([slots.index(obj.data.materials[0])]*len(mesh.polygons))
+        ev.to_mesh_clear()
+    mesh=bpy.data.meshes.new(asset_name)
+    mesh.from_pydata(verts,[],faces)
+    for mat in slots:mesh.materials.append(mat)
+    mesh.polygons.foreach_set('material_index',indices)
+    mesh.update()
+    # Face-local UVs give the solid-colour materials a valid tangent frame.
+    # Islands overlap by design. Use a separate unwrap for baked texture maps.
+    import bmesh
+    bm=bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.triangulate(bm,faces=list(bm.faces))
+    bm.normal_update()
+    uv=bm.loops.layers.uv.new('UVMap')
+    for face in list(bm.faces):
+        if face.calc_area()<1e-13:
+            bm.faces.remove(face)
+            continue
+        edge=max(face.edges,key=lambda edge:edge.calc_length())
+        origin=edge.verts[0].co
+        axis=(edge.verts[1].co-origin).normalized()
+        cross=face.normal.cross(axis).normalized()
+        coords=[((loop.vert.co-origin).dot(axis),(loop.vert.co-origin).dot(cross)) for loop in face.loops]
+        height=max(abs(v) for _,v in coords)
+        for loop,(u,v) in zip(face.loops,coords):
+            loop[uv].uv=(.1+.8*u/edge.calc_length(),.5+.4*v/max(height,1e-12))
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    print('Triangles',len(mesh.loop_triangles))
+    obj=bpy.data.objects.new(mesh.name,mesh)
+    scene.collection.objects.link(obj)
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active=obj
+    bpy.ops.export_scene.fbx(filepath=os.path.join(OUT_DIR,obj.name+'.fbx'),use_selection=True,object_types={'MESH'},apply_scale_options='FBX_SCALE_UNITS',mesh_smooth_type='FACE',bake_anim=False)
+    bpy.data.objects.remove(obj,do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+export_mesh('SM_KineticRifleMk2',[o for o in parts if o not in sight],slots,Vector((0,0,0)))
+export_mesh('SM_Mk2Reflex',sight,[M[k] for k in (K,F,I,G,L)],Vector((.06,0,.133)))
+optic_collection=bpy.data.collections.new('Rail attachment - open reflex')
+scene.collection.children.link(optic_collection)
+for o in sight:
+    optic_collection.objects.link(o)
+    scene.collection.objects.unlink(o)
 for mat in M.values():
     group=bpy.data.collections.new(mat.name)
     scene.collection.children.link(group)
     for o in parts:
-        if o.data.materials[0]==mat:
+        if o not in sight and o.data.materials[0]==mat:
             group.objects.link(o)
             scene.collection.objects.unlink(o)
 world=bpy.data.worlds.new('Slate')
