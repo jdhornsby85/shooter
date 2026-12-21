@@ -26,6 +26,10 @@ Plugins/**/Intermediate/
 *.exe
 *.lib
 
+# Blender auto-backups
+*.blend1
+*.blend2
+
 # OS clutter
 Thumbs.db
 Desktop.ini
